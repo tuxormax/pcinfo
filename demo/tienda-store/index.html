@@ -32,14 +32,20 @@
   .cols h2{font-size:16px}
   .lista{display:block;margin-top:8px;line-height:26px;font-size:16px}
   .lista li::before,.lista li.ok::before{content:"• ";color:var(--ambar)}
+  main[hidden]{display:none}
+  .tabs span{cursor:pointer}
+  .acerca{width:460px;max-width:100%;margin:28px auto;padding:32px;text-align:center}
+  .acerca h1{font-size:24px;color:var(--acento)}
+  .acerca p{margin-top:8px;color:var(--mid)}
+  .acerca img{display:block;margin:14px auto 0;max-width:180px}
 </style>
 </head>
 <body>
 <div class="tabs">
   <span>▦ Hardware</span><span>Historial de Errores</span><span>Software</span><span>Controladores</span><span>Batería</span>
-  <span>Discos</span><span>Encendidos y apagados</span><span>Red</span><span class="on">Tienda Windows</span>
+  <span>Discos</span><span>Encendidos y apagados</span><span>Red</span><span class="on" id="t1">Tienda Windows</span><span id="t2">ⓘ Acerca de</span>
 </div>
-<main>
+<main id="m1">
   <section class="card">
     <h2>Microsoft Store en este equipo</h2>
     <p class="nota" id="estado">Este equipo no tiene la Microsoft Store (Windows LTSC). Sigue los dos pasos en orden.</p>
@@ -95,6 +101,15 @@
     </ul></section>
   </div>
 </main>
+<main id="m2" hidden>
+  <section class="card acerca">
+    <h1>PCInfo</h1>
+    <p>Versión 1.9 Rev 62</p>
+    <p>Información, diagnóstico e inventario del equipo.</p>
+    <p>Creado por tuxor</p>
+    <img src="../../pcinfo/assets/logo_seis_pie.png" alt="SEIS">
+  </section>
+</main>
 <script>
   const $ = id => document.getElementById(id);
   const marca = id => $(id).querySelectorAll('li').forEach(li => li.className = 'ok');
@@ -112,6 +127,10 @@
   $('b1').onclick = () => confirm('Se instalarán los servicios de la Tienda en ESTE equipo.') && paso1();
   $('b2').onclick = () => confirm('Se instalará la Microsoft Store en ESTE equipo.') && paso2();
   if (location.hash === '#paso1') paso1();
+  function ver(n){ [1,2].forEach(i => { document.getElementById('m'+i).hidden = i!==n; document.getElementById('t'+i).classList.toggle('on', i===n); }); }
+  document.getElementById('t1').onclick = () => ver(1);
+  document.getElementById('t2').onclick = () => ver(2);
+  if (location.hash === '#acerca') ver(2);
 </script>
 </body>
 </html>
