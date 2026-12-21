@@ -3,6 +3,8 @@
 const String appName = 'PCInfo';
 const String appVersion = '1.9';
 const int appRevision = 63;
+// Se cambia junto con la Rev; se muestra en «Acerca de».
+const String appFechaRevision = '21 de diciembre de 2026';
 
 const String appAuthor = 'tuxor';
 const String appEmail = 'tuxor.max@gmail.com';

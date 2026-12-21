@@ -75,6 +75,7 @@ class _AcercaPageState extends State<AcercaPage> {
                         fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 _texto('Versión $appVersion Rev $appRevision'),
+                _texto('Fecha de la revisión: $appFechaRevision'),
                 _texto('Información, diagnóstico e inventario del equipo.'),
                 _texto('Creado por $appAuthor'),
                 const SizedBox(height: 14),
