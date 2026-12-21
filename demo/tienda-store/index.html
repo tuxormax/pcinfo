@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Maqueta · Tienda Windows · Microsoft Store</title>
+<style>
+  :root{--bg:#0E1116;--sup:#161B22;--alt:#1C232D;--borde:#273039;--acento:#2DD4A7;--acentoD:#1B6B58;
+        --hi:#E6EDF3;--mid:#9DA7B3;--low:#6B7682;--ambar:#E3A84B;--rojo:#F2768D}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--hi);font:14px Ubuntu,sans-serif;width:1280px;max-width:100%}
+  .tabs{display:flex;padding:0 16px;border-bottom:1px solid var(--borde);overflow-x:auto}
+  .tabs span{padding:12px 14px;color:var(--mid);font-weight:600;white-space:nowrap;border-bottom:2px solid transparent}
+  .tabs span.on{color:var(--acento);border-color:var(--acento)}
+  main{padding:12px 24px 24px;display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--sup);border:1px solid var(--borde);border-radius:14px;padding:16px 18px}
+  h2{font-size:14px;margin-bottom:4px}
+  .nota{color:var(--low)}
+  .pasos{display:flex;flex-wrap:wrap;gap:15px;margin-top:14px}
+  .paso{flex:1 1 320px;border:1px solid var(--borde);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px}
+  ul{list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;color:var(--mid)}
+  li::before{content:"✕ ";color:var(--rojo)}
+  li.ok::before{content:"✓ ";color:var(--acento)}
+  button{font:600 14px Ubuntu,sans-serif;border-radius:9px;padding:10px 16px;border:1px solid var(--acento);
+         background:var(--acentoD);color:var(--hi);cursor:pointer;margin-top:auto}
+  button:disabled{background:var(--alt);border-color:var(--borde);color:var(--low);cursor:default}
+  .sub{display:flex;border-bottom:1px solid var(--borde);margin:-16px -18px 14px}
+  .sub span{flex:1;text-align:center;padding:14px;color:var(--mid);font-weight:600}
+  .sub span.on{color:var(--acento);border-bottom:2px solid var(--acento)}
+  .cat{display:flex;gap:36px;color:var(--hi);line-height:34px}
+  .cat div:first-child{flex:6}.cat div:last-child{flex:4;color:var(--low)}
+  pre{font:14px/1.5 Ubuntu,sans-serif;color:var(--mid);background:var(--bg);border:1px solid var(--borde);border-radius:10px;padding:12px;white-space:pre-wrap}
+  #consola{display:none;border-color:var(--acento)}
+</style>
+</head>
+<body>
+<div class="tabs">
+  <span>▦ Hardware</span><span>Historial de Errores</span><span>Software</span><span>Controladores</span><span>Batería</span>
+  <span>Discos</span><span>Encendidos y apagados</span><span>Red</span><span class="on">Tienda Windows</span>
+</div>
+<main>
+  <section class="card">
+    <h2>Microsoft Store en este equipo</h2>
+    <p class="nota" id="estado">Este equipo no tiene la Microsoft Store (Windows LTSC). Sigue los dos pasos en orden.</p>
+    <div class="pasos">
+      <div class="paso">
+        <b>1 · Servicios que necesita la Tienda</b>
+        <ul id="serv">
+          <li>Licencias (ClipSVC)</li><li>Administrador de licencias</li>
+          <li>Instalación de la Tienda</li><li>Implementación AppX</li>
+          <li class="ok">Windows Update</li><li>Transferencia (BITS)</li>
+        </ul>
+        <button id="b1">⚙ Instalar servicios de la Tienda</button>
+      </div>
+      <div class="paso">
+        <b>2 · Microsoft Store</b>
+        <ul id="app"><li>Microsoft Store</li><li>Compras de la Tienda</li></ul>
+        <p class="nota" id="aviso">Primero instala los servicios (paso 1).</p>
+        <button id="b2" disabled>⬇ Instalar Windows Store</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card" id="consola"><h2 id="titulo"></h2><pre id="log"></pre></section>
+
+  <section class="card">
+    <div class="sub"><span class="on">Catálogo</span><span>Buscar en la Tienda</span><span>Enlace o ProductId</span></div>
+    <div class="cat">
+      <div>☐ WhatsApp<br>☐ Cámara<br>☐ Fotos<br>☐ Calculadora<br>☐ Bloc de notas</div>
+      <div>Arquitectura, canal y botones «Instalar todo» / «Instalar desde carpeta…» (sin cambios).</div>
+    </div>
+  </section>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const marca = id => $(id).querySelectorAll('li').forEach(li => li.className = 'ok');
+  function consola(titulo, texto){ $('consola').style.display='block'; $('titulo').textContent=titulo; $('log').textContent=texto; }
+  function paso1(){
+    marca('serv'); $('b1').disabled = true; $('b1').textContent = '✓ Servicios instalados';
+    $('b2').disabled = false; $('aviso').textContent = 'Listo para instalar.';
+    consola('✓ Servicios de la Tienda instalados','OK: ClipSVC\nOK: Administrador de licencias\nOK: Instalación de la Tienda\nOK: Implementación AppX\nOK: BITS\nINFO: ahora instala la Microsoft Store (paso 2).');
+  }
+  function paso2(){
+    marca('app'); $('b2').disabled = true; $('b2').textContent = '✓ Windows Store instalada';
+    $('aviso').textContent = 'Reinicia el equipo para terminar.'; $('estado').textContent = 'La Microsoft Store ya está instalada en este equipo.';
+    consola('✓ Microsoft Store instalada','INFO: descargando paquetes de Microsoft…\nOK: Compras de la Tienda\nOK: Microsoft Store\nAVISO: reinicia el equipo para terminar.');
+  }
+  $('b1').onclick = () => confirm('Se instalarán los servicios de la Tienda en ESTE equipo.') && paso1();
+  $('b2').onclick = () => confirm('Se instalará la Microsoft Store en ESTE equipo.') && paso2();
+  if (location.hash === '#paso1') paso1();
+</script>
+</body>
+</html>
