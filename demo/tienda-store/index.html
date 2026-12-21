@@ -23,11 +23,6 @@
   button{font:600 14px Ubuntu,sans-serif;border-radius:9px;padding:10px 16px;border:1px solid var(--acento);
          background:var(--acentoD);color:var(--hi);cursor:pointer;margin-top:auto}
   button:disabled{background:var(--alt);border-color:var(--borde);color:var(--low);cursor:default}
-  .sub{display:flex;border-bottom:1px solid var(--borde);margin:-16px -18px 14px}
-  .sub span{flex:1;text-align:center;padding:14px;color:var(--mid);font-weight:600}
-  .sub span.on{color:var(--acento);border-bottom:2px solid var(--acento)}
-  .cat{display:flex;gap:36px;color:var(--hi);line-height:34px}
-  .cat div:first-child{flex:6}.cat div:last-child{flex:4;color:var(--low)}
   pre{font:14px/1.5 Ubuntu,sans-serif;color:var(--mid);background:var(--bg);border:1px solid var(--borde);border-radius:10px;padding:12px;white-space:pre-wrap}
   #consola{display:none;border-color:var(--acento)}
 </style>
@@ -62,13 +57,6 @@
 
   <section class="card" id="consola"><h2 id="titulo"></h2><pre id="log"></pre></section>
 
-  <section class="card">
-    <div class="sub"><span class="on">Catálogo</span><span>Buscar en la Tienda</span><span>Enlace o ProductId</span></div>
-    <div class="cat">
-      <div>☐ WhatsApp<br>☐ Cámara<br>☐ Fotos<br>☐ Calculadora<br>☐ Bloc de notas</div>
-      <div>Arquitectura, canal y botones «Instalar todo» / «Instalar desde carpeta…» (sin cambios).</div>
-    </div>
-  </section>
 </main>
 <script>
   const $ = id => document.getElementById(id);
