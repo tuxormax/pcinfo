@@ -90,7 +90,11 @@ void main() {
   // Si la tarjeta apareciera con botones, parecería que hay algo que instalar.
   testWidgets('la tarjeta no ofrece ninguna acción', (tester) async {
     await _pinta(tester, _ctl);
-    expect(find.text('Respaldar controladores'), findsOneWidget);
+    // Los dos botones únicos de la pestaña; ya no hay uno por tarjeta.
+    expect(find.text('Copia de seguridad'), findsOneWidget);
+    expect(find.text('Restaurar copia'), findsOneWidget);
+    expect(find.text('Respaldar controladores'), findsNothing);
+    expect(find.text('Restaurar redes WiFi'), findsNothing);
     expect(find.textContaining('Instalar'), findsNothing);
     expect(find.textContaining('Reparar'), findsNothing);
   });

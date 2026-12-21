@@ -1,4 +1,3 @@
-import 'dart:io' show Platform;
 import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
@@ -101,6 +100,8 @@ class _ControladoresPageState extends State<ControladoresPage> {
             _panelTarea(_tarea!),
             const SizedBox(height: 14),
           ],
+          _tarjetaCopia(d),
+          const SizedBox(height: 14),
           // Va PRIMERA, aunque sea la única tarjeta que no hace nada: es la
           // pregunta con la que el usuario abre esta pestaña ("¿por qué me sale
           // un dispositivo sin controlador?"), y además es lo único que
@@ -339,6 +340,93 @@ class _ControladoresPageState extends State<ControladoresPage> {
     );
   }
 
+  // ---- Tarjeta de copia de seguridad ----
+
+  /// Los dos botones de la pestaña: respaldan y restauran controladores y
+  /// redes WiFi juntos. Cada uno abre el selector de carpetas del sistema (el
+  /// de respaldar trae «Nueva carpeta»); ver [_operacion].
+  Widget _tarjetaCopia(ControladoresInfo d) {
+    final habilitado = d.puedeOperar && !(_tarea?.running ?? false);
+    final queGuarda = d.driversAplica
+        ? 'los controladores de terceros y las redes WiFi'
+        : 'las redes WiFi';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Copia de seguridad del equipo',
+            style: TextStyle(
+              color: AppColors.textHi,
+              fontSize: kFont,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Guarda $queGuarda en la carpeta que elijas (por ejemplo, una USB) '
+            'para restaurarlos después de formatear.',
+            style: const TextStyle(color: AppColors.textLow, fontSize: kFont),
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 15,
+            runSpacing: 10,
+            children: [
+              FilledButton.icon(
+                onPressed: habilitado
+                    ? () => _operacion(
+                        TareaKind.respaldar,
+                        drivers: d.driversAplica,
+                        wifi: true,
+                      )
+                    : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.accentDim,
+                  foregroundColor: AppColors.textHi,
+                  disabledBackgroundColor: AppColors.surfaceAlt,
+                  side: BorderSide(
+                    color: habilitado ? AppColors.accent : AppColors.border,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                ),
+                icon: const Icon(Icons.download_rounded, size: 16),
+                label: const Text(
+                  'Copia de seguridad',
+                  style: TextStyle(fontSize: kFont, fontWeight: FontWeight.w600),
+                ),
+              ),
+              _boton(
+                'Restaurar copia',
+                Icons.upload_rounded,
+                () => _operacion(
+                  TareaKind.restaurar,
+                  drivers: d.driversAplica,
+                  wifi: true,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          _caja(
+            _ambar,
+            Icons.lock_open_rounded,
+            'La copia guarda las contraseñas del WiFi en texto legible: '
+            'cualquiera que llegue a esa carpeta puede leerlas.',
+          ),
+        ],
+      ),
+    );
+  }
+
   // ---- Tarjeta de controladores ----
 
   Widget _tarjetaWeb(ControladoresInfo d) {
@@ -501,18 +589,7 @@ class _ControladoresPageState extends State<ControladoresPage> {
       subtitulo: d.drivers.isEmpty
           ? 'No se encontraron controladores de terceros'
           : '${d.drivers.length} controladores de terceros instalados',
-      acciones: [
-        _boton(
-          'Respaldar controladores',
-          Icons.download_rounded,
-          () => _operacion(TareaKind.respaldar, drivers: true, wifi: false),
-        ),
-        _boton(
-          'Restaurar controladores',
-          Icons.upload_rounded,
-          () => _operacion(TareaKind.restaurar, drivers: true, wifi: false),
-        ),
-      ],
+      acciones: const [],
       hijo: d.drivers.isEmpty
           ? _nota(
               d.elevated
@@ -579,18 +656,7 @@ class _ControladoresPageState extends State<ControladoresPage> {
       subtitulo: d.wifi.isEmpty
           ? 'No hay redes guardadas en este equipo'
           : '${d.wifi.length} redes guardadas',
-      acciones: [
-        _boton(
-          'Respaldar redes WiFi',
-          Icons.download_rounded,
-          () => _operacion(TareaKind.respaldar, drivers: false, wifi: true),
-        ),
-        _boton(
-          'Restaurar redes WiFi',
-          Icons.upload_rounded,
-          () => _operacion(TareaKind.restaurar, drivers: false, wifi: true),
-        ),
-      ],
+      acciones: const [],
       hijo: d.wifi.isEmpty
           ? _nota(
               'Aparecerán aquí en cuanto el equipo se conecte a alguna red '
@@ -823,7 +889,7 @@ class _ControladoresPageState extends State<ControladoresPage> {
 
     final restaurar = kind == TareaKind.restaurar;
     final carpeta = await getDirectoryPath(
-      confirmButtonText: restaurar ? 'Restaurar desde aquí' : 'Respaldar aquí',
+      confirmButtonText: restaurar ? 'Restaurar desde aquí' : 'Guardar aquí',
     );
     if (carpeta == null || !mounted) return; // el usuario cerró el selector
 
@@ -853,24 +919,21 @@ class _ControladoresPageState extends State<ControladoresPage> {
     required bool drivers,
     required bool wifi,
   }) async {
-    final que = drivers ? 'los controladores' : 'las redes WiFi';
+    final que = drivers && wifi
+        ? 'los controladores y las redes WiFi'
+        : drivers
+        ? 'los controladores'
+        : 'las redes WiFi';
     final restaurar = kind == TareaKind.restaurar;
-    final sub = drivers ? CarpetaRespaldo.drivers : CarpetaRespaldo.wifi;
-    final sep = Platform.isWindows ? '\\' : '/';
 
     final texto = restaurar
-        ? (drivers
-              ? 'Se instalarán en ESTE equipo los controladores guardados en '
-                    '$carpeta$sep$sub.\n\nLos que no correspondan a este hardware Windows '
-                    'los rechazará solo. Puede pedir reiniciar al terminar.'
-              : 'Se añadirán a ESTE equipo las redes WiFi guardadas en '
-                    '$carpeta$sep$sub.\n\nLas redes que ya existan se sobrescribirán con '
-                    'las del respaldo.')
-        : (drivers
-              ? 'Se copiarán los controladores instalados a $carpeta$sep$sub.\n\n'
-                    'Puede tardar varios minutos y ocupar bastante espacio.'
-              : 'Se copiarán las redes WiFi guardadas a $carpeta$sep$sub.\n\n'
-                    'Los archivos incluirán las contraseñas en texto legible.');
+        ? 'Se instalarán en ESTE equipo $que guardados en $carpeta.\n\n'
+              '${drivers ? 'Los controladores que no correspondan a este hardware Windows '
+                    'los rechazará solo y puede pedir reiniciar al terminar. ' : ''}'
+              '${wifi ? 'Las redes que ya existan se sobrescribirán con las de la copia.' : ''}'
+        : 'Se copiarán $que a $carpeta.\n\n'
+              '${drivers ? 'Puede tardar varios minutos y ocupar bastante espacio. ' : ''}'
+              '${wifi ? 'Los archivos de las redes incluirán las contraseñas en texto legible.' : ''}';
 
     final ok = await showDialog<bool>(
       context: context,
@@ -878,7 +941,7 @@ class _ControladoresPageState extends State<ControladoresPage> {
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         title: Text(
-          restaurar ? 'Restaurar $que' : 'Respaldar $que',
+          restaurar ? 'Restaurar copia' : 'Copia de seguridad',
           style: const TextStyle(
             color: AppColors.textHi,
             fontSize: kFont,
