@@ -5,31 +5,22 @@
   body{background:#0E1116;color:#E6EDF3;font:14px Ubuntu,sans-serif}
   .tabs{display:flex;align-items:center;padding:0 16px;border-bottom:1px solid #273039;overflow-x:auto}
   .tabs span{padding:12px 12px;color:#9DA7B3;font-weight:600;white-space:nowrap}
-  button{font:600 14px Ubuntu,sans-serif;background:#1C232D;color:#9DA7B3;border:1px solid #2DD4A7;border-radius:9px;padding:7px 14px;cursor:pointer}
-  #abrir{margin-left:auto;white-space:nowrap}
-  dialog{margin:auto;width:380px;max-width:95%;background:#161B22;color:#E6EDF3;border:1px solid #273039;border-radius:14px;padding:24px;text-align:center}
-  dialog::backdrop{background:rgba(0,0,0,.6)}
+  .tabs span.on{color:#2DD4A7;border-bottom:2px solid #2DD4A7}
+  main{margin:40px auto;width:460px;max-width:92%;background:#161B22;border:1px solid #273039;border-radius:14px;padding:32px;text-align:center}
   h1{font-size:24px;color:#2DD4A7}
   p{margin-top:8px;color:#9DA7B3;line-height:1.5}
-  img{display:block;margin:12px auto 18px;max-width:140px}
+  img{display:block;margin:12px auto 18px;max-width:180px}
 </style></head><body>
 <div class="tabs">
   <span>Hardware</span><span>Historial de Errores</span><span>Software</span><span>Controladores</span><span>Batería</span>
   <span>Discos</span><span>Encendidos y apagados</span><span>Red</span><span>Tienda Windows</span>
-  <button id="abrir">ⓘ Acerca de</button>
+  <span class="on">ⓘ Acerca de</span>
 </div>
-<dialog id="d">
+<main>
   <h1>PCInfo</h1>
   <p>Versión 1.9 Rev 62</p>
   <p>Información, diagnóstico e inventario del equipo.</p>
   <p>Creado por tuxor</p>
   <img src="../../pcinfo/assets/logo_seis_pie.png" alt="SEIS">
-  <button id="cerrar">Cerrar</button>
-</dialog>
-<script>
-  const d = document.getElementById('d');
-  document.getElementById('abrir').onclick = () => d.showModal();
-  document.getElementById('cerrar').onclick = () => d.close();
-  d.showModal();
-</script>
+</main>
 </body></html>
