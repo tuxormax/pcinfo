@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>Maqueta · Controladores · Copia de seguridad</title>
+<style>
+  :root{--bg:#0E1116;--sup:#161B22;--alt:#1C232D;--borde:#273039;--acento:#2DD4A7;--acentoD:#1B6B58;--hi:#E6EDF3;--mid:#9DA7B3;--low:#6B7682;--ambar:#E3A84B}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--hi);font:14px Ubuntu,sans-serif;width:1280px;max-width:100%}
+  .tabs{display:flex;padding:0 16px;border-bottom:1px solid var(--borde);overflow-x:auto}
+  .tabs span{padding:12px 14px;color:var(--mid);font-weight:600;white-space:nowrap;border-bottom:2px solid transparent}
+  .tabs span.on{color:var(--acento);border-color:var(--acento)}
+  main{padding:12px 24px 24px;display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--sup);border:1px solid var(--borde);border-radius:14px;padding:16px 18px}
+  h2{font-size:14px}.sub{color:var(--low);margin-top:2px}
+  .botones{display:flex;gap:15px;margin-top:14px;flex-wrap:wrap}
+  button{font:600 14px Ubuntu,sans-serif;border-radius:9px;padding:11px 20px;border:1px solid var(--acento);background:var(--acentoD);color:var(--hi);cursor:pointer}
+  button.sec{background:var(--alt);color:var(--mid)}
+  .aviso{margin-top:14px;border:1px solid var(--ambar);background:rgba(227,168,75,.10);border-radius:12px;padding:10px 14px}
+  .fila{display:flex;justify-content:space-between;padding:5px 0;color:var(--hi)}
+  .fila small{color:var(--low);display:block}.fila span:last-child{color:var(--mid)}
+  .ghost{opacity:.85}
+</style></head><body>
+<div class="tabs">
+  <span>▦ Hardware</span><span>Historial de Errores</span><span>Software</span><span class="on">Controladores</span><span>Batería</span>
+  <span>Discos</span><span>Encendidos y apagados</span><span>Red</span><span>Tienda Windows</span><span>ⓘ Acerca de</span>
+</div>
+<main>
+  <section class="card">
+    <h2>Copia de seguridad del equipo</h2>
+    <p class="sub">Guarda los controladores de terceros y las redes WiFi en la carpeta que elijas (por ejemplo, una USB) para restaurarlos después de formatear.</p>
+    <div class="botones">
+      <button id="b1">⬇ Copia de seguridad</button>
+      <button id="b2" class="sec">⬆ Restaurar copia</button>
+    </div>
+    <p class="aviso">La copia guarda las contraseñas del WiFi en texto legible: cualquiera que llegue a esa carpeta puede leerlas.</p>
+    <p class="sub" id="msg" style="margin-top:10px"></p>
+  </section>
+  <section class="card ghost">
+    <h2>Controladores del equipo</h2><p class="sub">23 controladores de terceros instalados</p>
+    <div class="fila" style="margin-top:8px"><div>Realtek High Definition Audio<small>Realtek · MEDIA · v6.0.9 · 2024-03-12</small></div><span>oem12.inf</span></div>
+    <div class="fila"><div>Intel(R) Wi-Fi 6 AX201 160MHz<small>Intel · Net · v22.250.1 · 2024-05-20</small></div><span>oem4.inf</span></div>
+    <div class="fila"><div>NVIDIA GeForce GTX 1650<small>NVIDIA · Display · v31.0.15 · 2024-06-02</small></div><span>oem8.inf</span></div>
+  </section>
+  <section class="card ghost">
+    <h2>Redes WiFi guardadas</h2><p class="sub">5 redes guardadas</p>
+    <div class="fila" style="margin-top:8px"><div>Casa</div><span>WPA2-Personal</span></div>
+    <div class="fila"><div>Oficina</div><span>WPA2-Personal</span></div>
+  </section>
+</main>
+<script>
+  const m = t => document.getElementById('msg').textContent = t;
+  b1.onclick = () => confirm('Se guardarán los controladores y las redes WiFi en la carpeta que elijas.') && m('✓ Copia guardada: 23 controladores y 5 redes WiFi.');
+  b2.onclick = () => confirm('Se restaurarán los controladores y las redes WiFi de la copia que elijas.') && m('✓ Copia restaurada: 23 controladores y 5 redes WiFi.');
+</script>
+</body></html>
