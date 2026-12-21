@@ -970,7 +970,7 @@ class _DashboardPageState extends State<DashboardPage> {
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       // Desplazable en horizontal: con tantas pestañas la fila ya no cabe en una
       // ventana estrecha, y sin esto Flutter pinta la franja de desbordamiento.
       child: SingleChildScrollView(
@@ -1022,7 +1022,7 @@ class _DashboardPageState extends State<DashboardPage> {
       child: InkWell(
         onTap: () => _cambiaTab(indice),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 12),
           decoration: BoxDecoration(
             border: Border(
               bottom: BorderSide(
@@ -1034,13 +1034,13 @@ class _DashboardPageState extends State<DashboardPage> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icono, size: 16, color: color),
-              const SizedBox(width: 7),
+              Icon(icono, size: 14, color: color),
+              const SizedBox(width: 5),
               Text(
                 texto,
                 style: TextStyle(
                   color: color,
-                  fontSize: kFont,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
