@@ -1,5 +1,5 @@
 // Modelos de la pestaña "Tienda Windows" — espejo del JSON de
-// GET /tienda, GET /tienda/buscar y GET /tienda/tarea
+// GET /tienda y GET /tienda/tarea
 // (backend/collector/tienda.go).
 
 /// Nivel de cada línea del registro de avance (igual que Controladores).
@@ -10,53 +10,25 @@ class PasoTiendaNivel {
   static const error = 'error';
 }
 
-/// Arquitecturas y canales que acepta el instalador (mismos que la
-/// herramienta original `mitiendawindows`).
-class TiendaArch {
-  static const opciones = ['Auto', 'x64', 'x86', 'arm64'];
-}
-
-class TiendaRing {
-  static const opciones = ['Retail', 'RP', 'WIS', 'WIF'];
-}
-
-/// Una app de la Microsoft Store, identificada por su ProductId.
-class AppTienda {
+/// Un servicio o paquete que la Microsoft Store necesita.
+class PiezaTienda {
   final String nombre;
-  final String productId;
+  final bool ok;
 
-  const AppTienda({this.nombre = '', this.productId = ''});
+  const PiezaTienda({this.nombre = '', this.ok = false});
 
-  factory AppTienda.fromJson(Map<String, dynamic> j) => AppTienda(
-        nombre: j['nombre'] ?? '',
-        productId: j['productId'] ?? '',
-      );
-
-  Map<String, dynamic> toJson() => {'nombre': nombre, 'productId': productId};
+  factory PiezaTienda.fromJson(Map<String, dynamic> j) =>
+      PiezaTienda(nombre: j['nombre'] ?? '', ok: j['ok'] ?? false);
 }
 
-/// Extrae el ProductId de un enlace de la Store o lo deja tal cual si ya es
-/// uno (12-14 alfanuméricos). Espejo en Dart de Get-ProductId
-/// (tienda_windows.ps1): mismo criterio, para que la lista de espera muestre
-/// el ID reconocido antes de instalar, no el enlace pegado.
-///
-/// Acepta:
-///   https://apps.microsoft.com/detail/9WZDNCRFHVJL
-///   https://www.microsoft.com/store/productId/9WZDNCRFHVJL
-///   ms-windows-store://pdp/?productid=9WZDNCRFHVJL
-///   9WZDNCRFHVJL
-String? extraeProductId(String texto) {
-  final t = texto.replaceAll(RegExp(r'\s'), '');
-  if (t.isEmpty) return null;
-  if (RegExp(r'^[A-Za-z0-9]{12,14}$').hasMatch(t)) return t.toUpperCase();
-  final m1 = RegExp(
-    r'(?:productid=|/detail/|/productId/|/apps/|/store/apps/|/p/[^/]+/)([A-Za-z0-9]{12,14})',
-    caseSensitive: false,
-  ).firstMatch(t);
-  if (m1 != null) return m1.group(1)!.toUpperCase();
-  final m2 = RegExp(r'\b([9Xx][A-Za-z0-9]{11,13})\b').firstMatch(t);
-  if (m2 != null) return m2.group(1)!.toUpperCase();
-  return null;
+List<PiezaTienda> _piezas(dynamic v) => (v as List? ?? const [])
+    .map((e) => PiezaTienda.fromJson(e as Map<String, dynamic>))
+    .toList();
+
+/// Pasos que admite la instalación de la Tienda.
+class PasoInstalar {
+  static const servicios = 'servicios';
+  static const store = 'store';
 }
 
 /// TiendaInfo es la respuesta de GET /tienda.
@@ -65,14 +37,16 @@ class TiendaInfo {
   final bool supported; // ¿el módulo existe en este sistema? (solo Windows)
   final bool elevated; // ¿el backend corre como administrador?
   final String reason;
-  final List<AppTienda> catalogo;
+  final List<PiezaTienda> servicios;
+  final List<PiezaTienda> componentes; // el primero es la Store
 
   const TiendaInfo({
     this.os = '',
     this.supported = false,
     this.elevated = false,
     this.reason = '',
-    this.catalogo = const [],
+    this.servicios = const [],
+    this.componentes = const [],
   });
 
   factory TiendaInfo.fromJson(Map<String, dynamic> j) => TiendaInfo(
@@ -80,15 +54,20 @@ class TiendaInfo {
         supported: j['supported'] ?? false,
         elevated: j['elevated'] ?? false,
         reason: j['reason'] ?? '',
-        catalogo: (j['catalogo'] as List?)
-                ?.map((e) => AppTienda.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            const [],
+        servicios: _piezas(j['servicios']),
+        componentes: _piezas(j['componentes']),
       );
 
-  /// ¿Se puede instalar ya mismo? Todo el módulo escribe en el sistema y
-  /// necesita administrador (DISM).
+  /// Todo el módulo escribe en el sistema y necesita administrador.
   bool get puedeOperar => supported && elevated;
+
+  bool get serviciosListos =>
+      servicios.isNotEmpty && servicios.every((p) => p.ok);
+
+  bool get tieneStore => componentes.isNotEmpty && componentes.first.ok;
+
+  bool get storeCompleta =>
+      componentes.isNotEmpty && componentes.every((p) => p.ok);
 }
 
 class PasoTienda {
@@ -107,7 +86,7 @@ class PasoTienda {
 
 class TareaTiendaInfo {
   final String id;
-  final List<AppTienda> apps;
+  final String paso;
   final bool running;
   final bool done;
   final bool ok;
@@ -120,7 +99,7 @@ class TareaTiendaInfo {
 
   const TareaTiendaInfo({
     this.id = '',
-    this.apps = const [],
+    this.paso = '',
     this.running = false,
     this.done = false,
     this.ok = false,
@@ -134,10 +113,7 @@ class TareaTiendaInfo {
 
   factory TareaTiendaInfo.fromJson(Map<String, dynamic> j) => TareaTiendaInfo(
         id: j['id'] ?? '',
-        apps: (j['apps'] as List?)
-                ?.map((e) => AppTienda.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            const [],
+        paso: j['paso'] ?? '',
         running: j['running'] ?? false,
         done: j['done'] ?? false,
         ok: j['ok'] ?? false,

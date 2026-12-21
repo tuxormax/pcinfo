@@ -33,6 +33,7 @@ import 'discos_page.dart';
 import 'errores_page.dart';
 import 'red_page.dart';
 import 'software_page.dart';
+import 'acerca_page.dart';
 import 'tienda_page.dart';
 import 'widgets/spec_card.dart';
 
@@ -88,7 +89,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
   /// Pestaña activa: 0 = Hardware, 1 = Historial de Errores, 2 = Software,
   /// 3 = Controladores, 4 = Batería, 5 = Discos, 6 = Encendidos, 7 = Red,
-  /// 8 = Tienda Windows.
+  /// 8 = Tienda Windows, 9 = Acerca de.
   int _tab = 0;
 
   static const _tabHardwareIdx = 0;
@@ -100,6 +101,7 @@ class _DashboardPageState extends State<DashboardPage> {
   static const _tabArranquesIdx = 6;
   static const _tabRedIdx = 7;
   static const _tabTiendaIdx = 8;
+  static const _tabAcercaIdx = 9;
 
   /// El historial de errores se pide SOLO al abrir su pestaña: en Windows
   /// recorre 30 días de registro de eventos y analiza los volcados, así que
@@ -567,6 +569,7 @@ class _DashboardPageState extends State<DashboardPage> {
     _tabArranquesIdx => _tabArranques(),
     _tabRedIdx => _tabRed(),
     _tabTiendaIdx => _tabTienda(),
+    _tabAcercaIdx => AcercaPage(),
     _ => _tabHardware(),
   };
 
@@ -815,8 +818,9 @@ class _DashboardPageState extends State<DashboardPage> {
     return FutureBuilder<TiendaInfo>(
       future: _tiendaFuture,
       builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return _cargando('Leyendo el catálogo de la Tienda…');
+        // Al recargar tras instalar se conserva la página (y su registro).
+        if (!snap.hasData && !snap.hasError) {
+          return _cargando('Comprobando la Microsoft Store…');
         }
         if (snap.hasError) {
           return _estadoFallo('No se pudo leer la Tienda Windows', snap.error);
@@ -1003,6 +1007,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 Icons.storefront_rounded,
                 'Tienda Windows',
               ),
+            _tabBoton(_tabAcercaIdx, Icons.info_outline_rounded, 'Acerca de'),
           ],
         ),
       ),
@@ -1211,7 +1216,7 @@ class _DashboardPageState extends State<DashboardPage> {
       // Red tiene su propio "Copiar diagnóstico"; Tienda no genera un
       // reporte (es una tarea de instalación, no un inventario): ninguna
       // participa del botón Guardar global.
-      _tabRedIdx || _tabTiendaIdx => false,
+      _tabRedIdx || _tabTiendaIdx || _tabAcercaIdx => false,
       // Hardware: hasta que llegue la salud de los discos el reporte saldría
       // sin S.M.A.R.T. y parecería que el equipo no la reporta.
       _ => _hw != null && !_discosCargando,

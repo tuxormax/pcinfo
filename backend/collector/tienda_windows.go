@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -32,79 +31,41 @@ var scriptTienda = func() []byte {
 	return scriptTiendaWin10
 }()
 
-// Instalación de apps de la Microsoft Store en Windows. Todo el trabajo lo
-// hace el script de PowerShell embebido (ver tienda_windows.ps1): resuelve
-// los enlaces de descarga contra store.rg-adguard.net e instala con
-// Add-AppxPackage/Add-AppxProvisionedPackage.
-
-const timeoutBusqueda = 25 * time.Second
+const timeoutEstadoTienda = 40 * time.Second
 
 func estadoTienda() TiendaInfo {
-	return TiendaInfo{
-		OS:        "windows",
-		Supported: true,
-		Elevated:  isElevated(),
-		Catalogo:  CatalogoTienda,
+	rep := TiendaInfo{OS: "windows", Supported: true, Elevated: isElevated()}
+	if err := leeEstadoTienda(&rep); err != nil {
+		rep.Reason = "No se pudo comprobar la Tienda: " + err.Error()
 	}
+	return rep
 }
 
-func buscaTienda(consulta string) ([]AppTienda, error) {
-	salida, err := os.CreateTemp("", "pcinfo-tienda-buscar-*.json")
+func leeEstadoTienda(rep *TiendaInfo) error {
+	salida, err := os.CreateTemp("", "pcinfo-tienda-*.json")
 	if err != nil {
-		return nil, fmt.Errorf("no se pudo crear el archivo temporal de resultados: %w", err)
+		return err
 	}
 	salida.Close()
 	defer os.Remove(salida.Name())
 
-	if _, err := correPS("tienda", scriptTienda, timeoutBusqueda,
-		"-Accion", "Buscar", "-Consulta", consulta, "-Salida", salida.Name()); err != nil {
-		return nil, fmt.Errorf("no se pudo buscar en la Store: %w", err)
+	if _, err := correPS("tienda", scriptTienda, timeoutEstadoTienda,
+		"-Accion", "Estado", "-Salida", salida.Name()); err != nil {
+		return err
 	}
-
 	datos, err := os.ReadFile(salida.Name())
-	if err != nil || len(datos) == 0 {
-		return nil, fmt.Errorf("la búsqueda no devolvió resultados")
-	}
-	datos = []byte(strings.TrimPrefix(string(datos), "\ufeff"))
-
-	var apps []AppTienda
-	if err := json.Unmarshal(datos, &apps); err != nil {
-		return nil, fmt.Errorf("no se pudo interpretar la respuesta de la Store: %w", err)
-	}
-	if apps == nil {
-		apps = []AppTienda{}
-	}
-	return apps, nil
-}
-
-func instalaApps(ctx context.Context, apps []AppTienda, arch, ring string, todos bool) error {
-	f, err := os.CreateTemp("", "pcinfo-tienda-apps-*.json")
 	if err != nil {
-		return fmt.Errorf("no se pudo preparar la lista de apps: %w", err)
+		return err
 	}
-	defer os.Remove(f.Name())
-	if err := json.NewEncoder(f).Encode(apps); err != nil {
-		f.Close()
-		return fmt.Errorf("no se pudo preparar la lista de apps: %w", err)
-	}
-	f.Close()
-
-	return correTareaTiendaPS(ctx,
-		"-Accion", "Instalar",
-		"-AppsArchivo", f.Name(),
-		"-Arch", argOrAuto(arch),
-		"-Ring", argOrDefault(ring, "Retail"),
-		"-Todos", strconv.FormatBool(todos),
-	)
+	return json.Unmarshal([]byte(strings.TrimPrefix(string(datos), "\ufeff")), rep)
 }
 
-func instalaCarpeta(ctx context.Context, carpeta, arch string, todos bool) error {
-	return correTareaTiendaPS(ctx,
-		"-Accion", "InstalarCarpeta",
-		"-Carpeta", carpeta,
-		"-Arch", argOrAuto(arch),
-		"-Todos", strconv.FormatBool(todos),
-	)
+func instalaPasoTienda(ctx context.Context, paso string) error {
+	accion := "Servicios"
+	if paso == PasoStore {
+		accion = "Store"
+	}
+	return correTareaTiendaPS(ctx, "-Accion", accion)
 }
 
 // correTareaTiendaPS ejecuta el script publicando cada línea como un paso de
@@ -124,13 +85,4 @@ func correTareaTiendaPS(ctx context.Context, args ...string) error {
 		return err
 	}
 	return nil
-}
-
-func argOrAuto(v string) string { return argOrDefault(v, "Auto") }
-
-func argOrDefault(v, def string) string {
-	if strings.TrimSpace(v) == "" {
-		return def
-	}
-	return v
 }

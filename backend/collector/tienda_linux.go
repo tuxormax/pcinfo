@@ -21,16 +21,6 @@ func estadoTienda() TiendaInfo {
 	}
 }
 
-func buscaTienda(_ string) ([]AppTienda, error) { return nil, noDisponibleTienda() }
-
-func instalaApps(_ context.Context, _ []AppTienda, _, _ string, _ bool) error {
-	return noDisponibleTienda()
-}
-
-func instalaCarpeta(_ context.Context, _, _ string, _ bool) error {
-	return noDisponibleTienda()
-}
-
-func noDisponibleTienda() error {
+func instalaPasoTienda(_ context.Context, _ string) error {
 	return fmt.Errorf("esta operación solo está disponible en Windows")
 }

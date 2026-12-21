@@ -1,25 +1,13 @@
 import '../models/tienda.dart';
 import 'backend_http.dart';
 
-/// Fuente de la pestaña "Tienda Windows": el catálogo (GET), el buscador de
-/// la Store, y la instalación (POST + sondeo del avance, igual que
-/// Controladores: instalar puede tardar minutos por app).
+/// Fuente de la pestaña "Tienda Windows": el estado de la Store (GET) y la
+/// instalación por pasos (POST + sondeo del avance).
 abstract class TiendaService {
   Future<TiendaInfo> load();
 
-  /// Busca apps en la Store por nombre.
-  Future<List<AppTienda>> buscar(String consulta);
-
-  /// Arranca la instalación de [apps]. Si [carpeta] no es null, instala los
-  /// paquetes YA DESCARGADOS de esa carpeta y [apps] se ignora (respaldo
-  /// cuando rg-adguard está bloqueado por Cloudflare).
-  Future<TareaTiendaInfo> instala({
-    List<AppTienda> apps = const [],
-    String? carpeta,
-    required String arch,
-    required String ring,
-    required bool todos,
-  });
+  /// Arranca un paso de [PasoInstalar].
+  Future<TareaTiendaInfo> instala(String paso);
 
   /// Estado de la instalación en curso (o de la última que terminó).
   Future<TareaTiendaInfo> tarea();
@@ -40,42 +28,18 @@ class HttpTiendaService implements TiendaService {
   Future<TiendaInfo> load() async {
     final json = await pideJson(
       base,
-      espera: const Duration(seconds: 20),
+      espera: const Duration(seconds: 60),
       que: 'al leer la Tienda Windows',
     );
     return TiendaInfo.fromJson(json);
   }
 
   @override
-  Future<List<AppTienda>> buscar(String consulta) async {
-    final json = await pideJson(
-      _sub('/buscar').replace(queryParameters: {'q': consulta}),
-      espera: const Duration(seconds: 25),
-      que: 'al buscar en la Store',
-    );
-    return (json['apps'] as List? ?? const [])
-        .map((e) => AppTienda.fromJson(e as Map<String, dynamic>))
-        .toList();
-  }
-
-  @override
-  Future<TareaTiendaInfo> instala({
-    List<AppTienda> apps = const [],
-    String? carpeta,
-    required String arch,
-    required String ring,
-    required bool todos,
-  }) async {
+  Future<TareaTiendaInfo> instala(String paso) async {
     final json = await enviaJson(
       _sub('/instalar'),
-      {
-        'apps': apps.map((a) => a.toJson()).toList(),
-        'carpeta': carpeta ?? '',
-        'arch': arch,
-        'ring': ring,
-        'todos': todos,
-      },
-      espera: const Duration(seconds: 30),
+      {'paso': paso},
+      espera: const Duration(seconds: 60),
       que: 'al iniciar la instalación',
     );
     return TareaTiendaInfo.fromJson(json);

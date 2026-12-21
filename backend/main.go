@@ -65,7 +65,6 @@ func runServer(addr string) {
 	mux.HandleFunc("/controladores/descargar", protege("/controladores/descargar", handleDescargar))
 	mux.HandleFunc("/controladores/cancelar", protege("/controladores/cancelar", handleCancelar))
 	mux.HandleFunc("/tienda", protege("/tienda", handleTienda))
-	mux.HandleFunc("/tienda/buscar", protege("/tienda/buscar", handleTiendaBuscar))
 	mux.HandleFunc("/tienda/instalar", protege("/tienda/instalar", handleTiendaInstalar))
 	mux.HandleFunc("/tienda/tarea", protege("/tienda/tarea", handleTiendaTarea))
 	mux.HandleFunc("/tienda/cancelar", protege("/tienda/cancelar", handleTiendaCancelar))
@@ -314,20 +313,10 @@ func handleCancelar(w http.ResponseWriter, r *http.Request) {
 	responde(w, "/controladores/cancelar", map[string]any{"ok": collector.CancelaTarea()})
 }
 
-// handleTienda sirve el catálogo de apps y si se puede instalar (pestaña
+// handleTienda sirve el estado de la Microsoft Store en el equipo (pestaña
 // "Tienda Windows"). Solo Windows: en el resto responde Supported=false.
 func handleTienda(w http.ResponseWriter, _ *http.Request) {
 	responde(w, "/tienda", collector.CollectTienda())
-}
-
-// handleTiendaBuscar consulta el buscador de la Store por nombre (?q=...).
-func handleTiendaBuscar(w http.ResponseWriter, r *http.Request) {
-	apps, err := collector.BuscarTienda(r.URL.Query().Get("q"))
-	if err != nil {
-		fallo(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	responde(w, "/tienda/buscar", map[string]any{"apps": apps})
 }
 
 // handleTiendaTarea informa del avance de la instalación en curso (o de la

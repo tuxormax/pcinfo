@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../models/tienda.dart';
@@ -11,18 +10,38 @@ import '../theme.dart';
 const _ambar = Color(0xFFE3A84B);
 const _rojo = Color(0xFFF2768D);
 
-/// Pestaña "Tienda Windows": instala apps de la Microsoft Store SIN abrir la
-/// Store, desde un catálogo curado, el buscador de la Store o un enlace /
-/// ProductId pegado a mano.
-///
-/// Portada de la herramienta suelta `windows/mitiendawindows` (WinForms) al
-/// mismo patrón de Controladores: escribe en el sistema, necesita
-/// administrador, y la instalación corre en 2º plano con avance en vivo.
-///
-/// ⚠️ Depende de DOS servicios de terceros fuera del control de PCInfo:
-/// store.rg-adguard.net (resuelve las descargas; detrás de Cloudflare) y el
-/// buscador no oficial de la Store. Si Cloudflare bloquea la petición, el
-/// mensaje de error lo explica — no es un fallo de PCInfo.
+const _problemas = [
+  'El equipo no arranca o muestra pantalla azul',
+  'Pide la clave de recuperación de BitLocker',
+  'Borrado de archivos del usuario',
+  'Pantalla azul al imprimir',
+  'Fallas al imprimir documentos',
+  'Teclado y ratón USB sin funcionar en recuperación',
+  'Linux deja de arrancar en equipos con arranque dual',
+  'Deja de funcionar la activación no original KMS38',
+  'Bocinas sin sonido y fallas de audio USB',
+  'Cámara web que el equipo deja de reconocer',
+  'Wi-Fi que no conecta a algunas redes',
+  'Bluetooth: audífonos y manos libres fallan',
+  'Touchpad o trackpad sin responder',
+];
+
+const _programas = [
+  'Windows 10',
+  'Windows 11',
+  'Microsoft Office',
+  'Adobe Photoshop',
+  'Adobe Acrobat',
+  'Adobe Illustrator',
+  'Adobe Premiere Pro',
+  'AutoCAD (Autodesk)',
+  'CorelDRAW',
+  'WinRAR',
+];
+
+/// Pestaña "Tienda Windows": instala la Microsoft Store en equipos que no la
+/// traen (LTSC), en dos pasos. Escribe en el sistema, necesita administrador y
+/// corre en 2º plano con avance en vivo.
 class TiendaPage extends StatefulWidget {
   final TiendaInfo data;
   final TiendaService service;
@@ -41,32 +60,7 @@ class TiendaPage extends StatefulWidget {
   State<TiendaPage> createState() => _TiendaPageState();
 }
 
-class _TiendaPageState extends State<TiendaPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 3, vsync: this);
-
-  // Cola de apps a instalar (evita duplicados por ProductId).
-  final List<AppTienda> _cola = [];
-
-  // Catálogo: qué está marcado.
-  final Set<int> _marcadosCatalogo = {};
-
-  // Buscador.
-  final _buscarCtrl = TextEditingController();
-  List<AppTienda> _resultados = const [];
-  bool _buscando = false;
-  String _falloBusqueda = '';
-
-  // Enlace / ProductId.
-  final _enlaceCtrl = TextEditingController();
-  String _falloEnlace = '';
-
-  // Opciones.
-  String _arch = TiendaArch.opciones.first;
-  String _ring = TiendaRing.opciones.first;
-  bool _todosLosUsuarios = true;
-
-  // Tarea en curso.
+class _TiendaPageState extends State<TiendaPage> {
   TareaTiendaInfo? _tarea;
   Timer? _reloj;
   String _fallo = '';
@@ -74,11 +68,10 @@ class _TiendaPageState extends State<TiendaPage>
   @override
   void dispose() {
     _reloj?.cancel();
-    _buscarCtrl.dispose();
-    _enlaceCtrl.dispose();
-    _tabs.dispose();
     super.dispose();
   }
+
+  bool get _instalando => _tarea?.running ?? false;
 
   @override
   Widget build(BuildContext context) {
@@ -86,25 +79,37 @@ class _TiendaPageState extends State<TiendaPage>
     if (!d.supported) return _noDisponible(d);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!d.elevated) ...[_avisoAdmin(d), const SizedBox(height: 14)],
-          if (_fallo.isNotEmpty) ...[
-            _caja(_rojo, Icons.error_outline_rounded, _fallo),
+          if (_fallo.isNotEmpty || d.reason.isNotEmpty) ...[
+            _caja(_rojo, Icons.error_outline_rounded,
+                _fallo.isNotEmpty ? _fallo : d.reason),
             const SizedBox(height: 14),
           ],
-          _tarjetaTerceros(),
-          const SizedBox(height: 14),
-          _tarjetaOrigen(d),
-          // El avance de la instalación va DEBAJO de las pestañas, no antes:
-          // la cola de apps ya se ve arriba (en el panel de opciones de cada
-          // pestaña), así que aquí solo hace falta el registro de la tarea.
+          _tarjetaStore(d),
           if (_tarea != null && _tarea!.existe) ...[
             const SizedBox(height: 14),
             _panelTarea(_tarea!),
           ],
+          const SizedBox(height: 14),
+          _advertencia(),
+          const SizedBox(height: 14),
+          _enColumnas(
+            _lista('Problemas conocidos de las actualizaciones de Windows',
+                _problemas),
+            _lista('Programas que podrían dejar de funcionar o dañarse',
+                _programas),
+          ),
+          const SizedBox(height: 14),
+          _caja(
+            AppColors.textLow,
+            Icons.info_outline_rounded,
+            'Los paquetes los sirve Microsoft; los enlaces de descarga los '
+            'resuelve store.rg-adguard.net (terceros, solo recibe el ProductId).',
+          ),
         ],
       ),
     );
@@ -184,364 +189,219 @@ class _TiendaPageState extends State<TiendaPage>
     );
   }
 
-  Widget _tarjetaTerceros() => _caja(
-        AppColors.textLow,
-        Icons.info_outline_rounded,
-        'Los paquetes los sirve Microsoft; los enlaces de descarga los resuelve '
-        'store.rg-adguard.net (terceros, solo recibe el ProductId) y el '
-        'buscador usa la API de la Store (también de terceros). Si Cloudflare '
-        'bloquea la petición, el error lo explica: no es un fallo de PCInfo.',
-      );
+  // ---- Tarjeta de la Store ----
 
-  // ---- Tarjeta de origen: Catálogo / Buscar / Enlace ----
-
-  Widget _tarjetaOrigen(TiendaInfo d) {
-    return Container(
-      decoration: BoxDecoration(
+  BoxDecoration get _marco => BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border),
+      );
+
+  /// Dos bloques lado a lado; en ventana estrecha, uno debajo del otro.
+  Widget _enColumnas(Widget a, Widget b) => LayoutBuilder(
+        builder: (context, c) => c.maxWidth < 760
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [a, const SizedBox(height: 15), b],
+              )
+            : IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: a),
+                    const SizedBox(width: 15),
+                    Expanded(child: b),
+                  ],
+                ),
+              ),
+      );
+
+  Widget _tarjetaStore(TiendaInfo d) {
+    final libre = d.puedeOperar && !_instalando;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: _marco,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Microsoft Store en este equipo',
+              style: TextStyle(
+                  color: AppColors.textHi,
+                  fontSize: kFont,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          Text(
+            d.tieneStore
+                ? 'La Microsoft Store ya está instalada en este equipo.'
+                : 'Este equipo no tiene la Microsoft Store (Windows LTSC). '
+                    'Sigue los dos pasos en orden.',
+            style: const TextStyle(color: AppColors.textLow, fontSize: kFont),
+          ),
+          const SizedBox(height: 14),
+          _enColumnas(
+            _paso(
+              '1 · Servicios que necesita la Tienda',
+              d.servicios,
+              null,
+              d.serviciosListos
+                  ? 'Servicios instalados'
+                  : 'Instalar servicios de la Tienda',
+              d.serviciosListos ? Icons.check_rounded : Icons.settings_rounded,
+              libre && !d.serviciosListos
+                  ? () => _instala(PasoInstalar.servicios,
+                      'Se instalarán los servicios de la Tienda en ESTE equipo.')
+                  : null,
+            ),
+            _paso(
+              '2 · Microsoft Store',
+              d.componentes,
+              d.storeCompleta
+                  ? null
+                  : d.serviciosListos
+                      ? 'Listo para instalar.'
+                      : 'Primero instala los servicios (paso 1).',
+              d.storeCompleta
+                  ? 'Windows Store instalada'
+                  : 'Instalar Windows Store',
+              d.storeCompleta ? Icons.check_rounded : Icons.download_rounded,
+              libre && d.serviciosListos && !d.storeCompleta
+                  ? () => _instala(PasoInstalar.store,
+                      'Se instalará la Microsoft Store en ESTE equipo.')
+                  : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _paso(String titulo, List<PiezaTienda> piezas, String? nota,
+      String boton, IconData icono, VoidCallback? accion) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          TabBar(
-            controller: _tabs,
-            labelColor: AppColors.accent,
-            unselectedLabelColor: AppColors.textMid,
-            indicatorColor: AppColors.accent,
-            labelStyle: const TextStyle(fontSize: kFont, fontWeight: FontWeight.w600),
-            tabs: const [
-              Tab(text: 'Catálogo'),
-              Tab(text: 'Buscar en la Tienda'),
-              Tab(text: 'Enlace o ProductId'),
-            ],
-          ),
-          const Divider(color: AppColors.border, height: 1),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-            child: SizedBox(
-              height: 400,
-              child: TabBarView(
-                controller: _tabs,
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(titulo,
+                  style: const TextStyle(
+                      color: AppColors.textHi,
+                      fontSize: kFont,
+                      fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 18,
+                runSpacing: 6,
                 children: [
-                  _panelCatalogo(d),
-                  _panelBuscar(),
-                  _panelEnlace(),
+                  for (final p in piezas)
+                    Text('${p.ok ? '✓' : '✕'} ${p.nombre}',
+                        style: TextStyle(
+                            color: p.ok ? AppColors.accent : AppColors.textMid,
+                            fontSize: kFont)),
                 ],
               ),
+              if (nota != null) ...[
+                const SizedBox(height: 10),
+                Text(nota,
+                    style: const TextStyle(
+                        color: AppColors.textLow, fontSize: kFont)),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: accion,
+            style: FilledButton.styleFrom(
+              backgroundColor: AppColors.accentDim,
+              foregroundColor: AppColors.textHi,
+              disabledBackgroundColor: AppColors.surfaceAlt,
+              side: BorderSide(
+                  color: accion != null ? AppColors.accent : AppColors.border),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9)),
             ),
+            icon: Icon(icono, size: 16),
+            label: Text(boton,
+                style: const TextStyle(
+                    fontSize: kFont, fontWeight: FontWeight.w600)),
           ),
         ],
       ),
     );
   }
 
-  Widget _panelCatalogo(TiendaInfo d) {
-    if (d.catalogo.isEmpty) {
-      return _nota('El catálogo llegó vacío.');
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Izquierda: la lista (60%).
-        Expanded(
-          flex: 6,
-          child: ListView.builder(
-            itemCount: d.catalogo.length,
-            itemBuilder: (context, i) {
-              final app = d.catalogo[i];
-              final marcado = _marcadosCatalogo.contains(i);
-              // Material propio: sin él, el ripple del checkbox pinta sobre el
-              // fondo de la tarjeta (DecoratedBox) y Flutter avisa en debug
-              // que la tinta queda invisible.
-              return Material(
-                type: MaterialType.transparency,
-                child: CheckboxListTile(
-                  dense: true,
-                  value: marcado,
-                  activeColor: AppColors.accent,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  title: Text(app.nombre,
-                      style: const TextStyle(
-                          color: AppColors.textHi, fontSize: kFont)),
-                  onChanged: (v) => setState(() {
-                    if (v ?? false) {
-                      _marcadosCatalogo.add(i);
-                    } else {
-                      _marcadosCatalogo.remove(i);
-                    }
-                  }),
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(width: 18),
-        VerticalDivider(color: AppColors.border, width: 1),
-        const SizedBox(width: 18),
-        // Derecha: opciones e instalar (40%).
-        Expanded(flex: 4, child: _panelCatalogoOpciones(d)),
-      ],
-    );
-  }
+  // ---- Advertencia y listas ----
 
-  Widget _panelCatalogoOpciones(TiendaInfo d) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text('Arquitectura',
-            style: TextStyle(color: AppColors.textLow, fontSize: kFont)),
-        const SizedBox(height: 4),
-        _dropdown(_arch, TiendaArch.opciones, (v) => setState(() => _arch = v)),
-        const SizedBox(height: 14),
-        const Text('Canal',
-            style: TextStyle(color: AppColors.textLow, fontSize: kFont)),
-        const SizedBox(height: 4),
-        _dropdown(_ring, TiendaRing.opciones, (v) => setState(() => _ring = v)),
-        const SizedBox(height: 14),
-        Row(
+  Widget _advertencia() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: _ambar.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _ambar),
+        ),
+        child: const Column(
           children: [
-            Transform.scale(
-              scale: 0.8,
-              alignment: Alignment.centerLeft,
-              child: Switch(
-                value: _todosLosUsuarios,
-                activeThumbColor: AppColors.accent,
-                onChanged: (v) => setState(() => _todosLosUsuarios = v),
-              ),
-            ),
-            const Expanded(
-              child: Text('Todos los usuarios',
-                  style: TextStyle(color: AppColors.textMid, fontSize: kFont)),
+            Text('⚠ ADVERTENCIA',
+                style: TextStyle(
+                    color: _ambar,
+                    fontSize: kFont * 2,
+                    fontWeight: FontWeight.w700)),
+            SizedBox(height: 6),
+            Text(
+              'HABILITAR LAS ACTUALIZACIONES AUTOMÁTICAS PUEDE DAÑAR SU EQUIPO '
+              'Y DESACTIVAR LOS PROGRAMAS NO ORIGINALES QUE TENGA INSTALADOS',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: _ambar, fontSize: kFont, fontWeight: FontWeight.w700),
             ),
           ],
         ),
-        const SizedBox(height: 18),
-        if (_marcadosCatalogo.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text('${_marcadosCatalogo.length} seleccionada(s)',
-                style: const TextStyle(color: AppColors.textLow, fontSize: kFont)),
-          ),
-        SizedBox(
-          width: double.infinity,
-          child: _botonPrincipal(
-            'Instalar todo',
-            Icons.download_rounded,
-            (widget.data.puedeOperar && !_instalando && _marcadosCatalogo.isNotEmpty)
-                ? () => _instalarCatalogoMarcado(d)
-                : null,
-          ),
-        ),
-        const SizedBox(height: 15),
-        SizedBox(
-          width: double.infinity,
-          child: _boton('Instalar desde carpeta…', Icons.folder_open_rounded,
-              _instalando ? null : _instalarDesdeCarpeta),
-        ),
-      ],
-    );
-  }
+      );
 
-  Future<void> _instalarCatalogoMarcado(TiendaInfo d) async {
-    for (final i in _marcadosCatalogo) {
-      _agregarACola(d.catalogo[i]);
-    }
-    setState(_marcadosCatalogo.clear);
-    await _instalarCola();
-  }
-
-  Widget _panelBuscar() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+  Widget _lista(String titulo, List<String> renglones) => Container(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        decoration: _marco,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: TextField(
-                controller: _buscarCtrl,
-                style: const TextStyle(color: AppColors.textHi, fontSize: kFont),
-                decoration: const InputDecoration(
-                  hintText: 'Nombre de la app…',
-                  hintStyle: TextStyle(color: AppColors.textLow),
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-                  border: OutlineInputBorder(),
-                ),
-                onSubmitted: (_) => _buscar(),
+            Text(titulo,
+                style: const TextStyle(
+                    color: AppColors.textHi,
+                    fontSize: kFont + 2,
+                    fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            for (final r in renglones)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Text('• $r',
+                    style: const TextStyle(
+                        color: AppColors.textMid, fontSize: kFont + 2)),
               ),
-            ),
-            const SizedBox(width: 15),
-            _boton('Buscar', Icons.search_rounded, _buscando ? null : _buscar),
           ],
         ),
-        const SizedBox(height: 10),
-        if (_falloBusqueda.isNotEmpty) ...[
-          _caja(_rojo, Icons.error_outline_rounded, _falloBusqueda),
-          const SizedBox(height: 10),
-        ],
-        Expanded(
-          child: _buscando
-              ? const Center(
-                  child: CircularProgressIndicator(color: AppColors.accent))
-              : _resultados.isEmpty
-                  ? _nota('Escribe un nombre y pulsa Buscar.')
-                  : ListView.builder(
-                      itemCount: _resultados.length,
-                      itemBuilder: (context, i) {
-                        final app = _resultados[i];
-                        return Material(
-                          type: MaterialType.transparency,
-                          child: ListTile(
-                            dense: true,
-                            title: Text(app.nombre,
-                                style: const TextStyle(
-                                    color: AppColors.textHi, fontSize: kFont)),
-                            trailing: _boton('Instalar', Icons.download_rounded,
-                                _instalando ? null : () => _instalarUna(app)),
-                          ),
-                        );
-                      },
-                    ),
-        ),
-      ],
-    );
-  }
+      );
 
-  Widget _panelEnlace() {
-    final id = extraeProductId(_enlaceCtrl.text);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: _enlaceCtrl,
-          style: const TextStyle(color: AppColors.textHi, fontSize: kFont),
-          decoration: const InputDecoration(
-            hintText: 'Enlace de la app o ProductId…',
-            hintStyle: TextStyle(color: AppColors.textLow),
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-            border: OutlineInputBorder(),
-          ),
-          onChanged: (_) => setState(() {}),
-          onSubmitted: (_) => _instalarDesdeEnlace(),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Ej: https://apps.microsoft.com/detail/9WZDNCRFHVJL — también vale '
-          'solo el ProductId.',
-          style: const TextStyle(color: AppColors.textLow, fontSize: kFont - 1),
-        ),
-        const SizedBox(height: 15),
-        if (_falloEnlace.isNotEmpty) ...[
-          _caja(_rojo, Icons.error_outline_rounded, _falloEnlace),
-          const SizedBox(height: 15),
-        ],
-        Align(
-          alignment: Alignment.centerLeft,
-          child: _boton('Instalar', Icons.download_rounded,
-              (id == null || _instalando) ? null : _instalarDesdeEnlace),
-        ),
-      ],
-    );
-  }
+  // ---- Instalación ----
 
-  Future<void> _buscar() async {
-    final q = _buscarCtrl.text.trim();
-    if (q.isEmpty) return;
-    setState(() {
-      _buscando = true;
-      _falloBusqueda = '';
-      _resultados = const [];
-    });
-    try {
-      final r = await widget.service.buscar(q);
-      if (!mounted) return;
-      setState(() => _resultados = r);
-    } on BackendError catch (e) {
-      if (!mounted) return;
-      setState(() => _falloBusqueda = e.toString());
-    } finally {
-      if (mounted) setState(() => _buscando = false);
-    }
-  }
-
-  Future<void> _instalarDesdeEnlace() async {
-    final id = extraeProductId(_enlaceCtrl.text);
-    if (id == null) {
-      setState(() => _falloEnlace = 'No se reconoció ningún ProductId ahí.');
-      return;
-    }
-    setState(() => _falloEnlace = '');
-    await _instalarUna(AppTienda(nombre: id, productId: id));
-    _enlaceCtrl.clear();
-  }
-
-  /// Instala una sola app de un jalón (Buscar y Enlace no arman lista: cada
-  /// resultado tiene su propio botón "Instalar" y se instalan una por una).
-  Future<void> _instalarUna(AppTienda app) async {
-    if (!await _confirma('Se instalará "${app.nombre}" en ESTE equipo, '
-        'descargándola de los servidores de Microsoft.')) {
-      return;
-    }
-    await _arrancaInstalacion(apps: [app]);
-  }
-
-  void _agregarACola(AppTienda app) {
-    if (_cola.any((a) => a.productId == app.productId)) return;
-    setState(() => _cola.add(app));
-  }
-
-  // ---- Tarjeta de la cola ----
-
-  bool get _instalando => _tarea?.running ?? false;
-
-  Widget _dropdown(String valor, List<String> opciones, void Function(String) onCambia) {
-    return DropdownButton<String>(
-      value: valor,
-      dropdownColor: AppColors.surfaceAlt,
-      style: const TextStyle(color: AppColors.textHi, fontSize: kFont),
-      underline: Container(height: 1, color: AppColors.border),
-      items: opciones
-          .map((o) => DropdownMenuItem(value: o, child: Text(o)))
-          .toList(),
-      onChanged: (v) {
-        if (v != null) onCambia(v);
-      },
-    );
-  }
-
-  Future<void> _instalarCola() async {
-    if (!await _confirma('Se instalarán ${_cola.length} app(s) en ESTE equipo, '
-        'descargándolas de los servidores de Microsoft.')) {
-      return;
-    }
-    await _arrancaInstalacion(apps: List.of(_cola));
-  }
-
-  Future<void> _instalarDesdeCarpeta() async {
-    final carpeta = await getDirectoryPath(
-      confirmButtonText: 'Instalar desde aquí',
-    );
-    if (carpeta == null || !mounted) return;
-    if (!await _confirma(
-        'Se instalarán los paquetes .appx/.msix que haya en:\n$carpeta')) {
-      return;
-    }
-    await _arrancaInstalacion(carpeta: carpeta);
-  }
-
-  Future<bool> _confirma(String texto) async {
+  Future<void> _instala(String paso, String pregunta) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        title: const Text('Instalar apps de la Tienda',
+        title: const Text('Microsoft Store',
             style: TextStyle(
-                color: AppColors.textHi, fontSize: kFont, fontWeight: FontWeight.w700)),
-        content: Text(texto,
+                color: AppColors.textHi,
+                fontSize: kFont,
+                fontWeight: FontWeight.w700)),
+        content: Text(pregunta,
             style: const TextStyle(
                 color: AppColors.textMid, fontSize: kFont, height: 1.5)),
         actions: [
@@ -554,32 +414,19 @@ class _TiendaPageState extends State<TiendaPage>
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Instalar',
                 style: TextStyle(
-                    color: AppColors.accent, fontSize: kFont, fontWeight: FontWeight.w700)),
+                    color: AppColors.accent,
+                    fontSize: kFont,
+                    fontWeight: FontWeight.w700)),
           ),
         ],
       ),
     );
-    return ok ?? false;
-  }
-
-  Future<void> _arrancaInstalacion({
-    List<AppTienda> apps = const [],
-    String? carpeta,
-  }) async {
+    if (ok != true || !mounted) return;
     setState(() => _fallo = '');
     try {
-      final t = await widget.service.instala(
-        apps: apps,
-        carpeta: carpeta,
-        arch: _arch,
-        ring: _ring,
-        todos: _todosLosUsuarios,
-      );
+      final t = await widget.service.instala(paso);
       if (!mounted) return;
-      setState(() {
-        _tarea = t;
-        if (apps.isNotEmpty) _cola.clear();
-      });
+      setState(() => _tarea = t);
       _sondea();
     } on BackendError catch (e) {
       if (!mounted) return;
@@ -600,7 +447,7 @@ class _TiendaPageState extends State<TiendaPage>
         setState(() => _tarea = info);
         if (!info.running) {
           t.cancel();
-          if (info.ok) widget.onRecargar?.call();
+          widget.onRecargar?.call();
         }
       } on BackendError catch (e) {
         t.cancel();
@@ -695,62 +542,4 @@ class _TiendaPageState extends State<TiendaPage>
       ),
     );
   }
-
-  // ---- Comunes ----
-
-  Widget _boton(String texto, IconData icono, VoidCallback? accion) {
-    final habilitado = accion != null;
-    return Material(
-      color: AppColors.surfaceAlt,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(9),
-        side: BorderSide(
-            color: habilitado ? AppColors.accent : AppColors.border),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(9),
-        onTap: accion,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icono,
-                  size: 16,
-                  color: habilitado ? AppColors.textMid : AppColors.textLow),
-              const SizedBox(width: 7),
-              Text(texto,
-                  style: TextStyle(
-                      color: habilitado ? AppColors.textMid : AppColors.textLow,
-                      fontSize: kFont,
-                      fontWeight: FontWeight.w600)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _botonPrincipal(String texto, IconData icono, VoidCallback? accion) {
-    final habilitado = accion != null;
-    return FilledButton.icon(
-      onPressed: accion,
-      style: FilledButton.styleFrom(
-        backgroundColor: habilitado ? AppColors.accentDim : AppColors.surfaceAlt,
-        foregroundColor: AppColors.textHi,
-        side: BorderSide(
-            color: habilitado ? AppColors.accent : AppColors.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
-      ),
-      icon: Icon(icono, size: 16),
-      label: Text(texto,
-          style: const TextStyle(fontSize: kFont, fontWeight: FontWeight.w600)),
-    );
-  }
-
-  Widget _nota(String texto) => Center(
-        child: Text(texto,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AppColors.textLow, fontSize: kFont)),
-      );
 }

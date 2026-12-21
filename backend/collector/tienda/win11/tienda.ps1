@@ -1,5 +1,5 @@
 # VERSION: Windows 11 (sideloading solo si es LTSC, sin Tienda) — script COMPLETO e independiente (no comparte archivos con la otra version).
-# Instala apps de la Microsoft Store SIN abrir la Store: descarga los
+# Instala la Microsoft Store en equipos que no la traen (LTSC): descarga los
 # paquetes de Microsoft (vía store.rg-adguard.net, que solo recibe el
 # ProductId) y los instala con Add-AppxPackage / DISM. Lo llama
 # backend/collector/tienda_windows.go.
@@ -8,11 +8,11 @@
 # (herramienta ya probada por tuxor): mismo "Núcleo" de trabajo, sin la GUI
 # WinForms — la interfaz ahora es la pestaña "Tienda Windows" de PCInfo.
 #
-#   -Accion Buscar          -Consulta <texto> -Salida <json>
-#   -Accion Instalar        -AppsArchivo <json> -Arch <a> -Ring <r> -Todos <bool>
-#   -Accion InstalarCarpeta -Carpeta <dir>      -Arch <a>           -Todos <bool>
+#   -Accion Estado     -Salida <json>   (servicios y componentes de la Tienda)
+#   -Accion Servicios                   (habilita los servicios que la Tienda necesita)
+#   -Accion Store                       (instala Microsoft Store y Compras de la Tienda)
 #
-# Instalar/InstalarCarpeta IMPRIMEN una línea por paso, con el mismo prefijo de
+# Servicios y Store IMPRIMEN una línea por paso, con el mismo prefijo de
 # nivel que drivers_windows.ps1 (OK:, AVISO:, ERROR:, INFO:): el lado Go las
 # lee en vivo y las muestra como avance de la tarea.
 #
@@ -23,13 +23,7 @@
 # despues) vive bajo C:\seismexico\pcinfo — ver Get-CarpetaBaseSeis.
 param(
     [Parameter(Mandatory = $true)][string]$Accion,
-    [string]$Consulta = '',
-    [string]$Salida = '',
-    [string]$AppsArchivo = '',
-    [string]$Carpeta = '',
-    [ValidateSet('Auto', 'x64', 'x86', 'arm64')][string]$Arch = 'Auto',
-    [ValidateSet('Retail', 'RP', 'WIS', 'WIF')][string]$Ring = 'Retail',
-    [string]$Todos = 'true'
+    [string]$Salida = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -74,8 +68,7 @@ function Get-MensajeCloudflare {
     return "rg-adguard esta protegido por Cloudflare y bloqueo la peticion (reto " +
         "'Just a moment'). No es un fallo de PCInfo. Abre https://store.rg-adguard.net " +
         "en el navegador de este equipo, deja que pase la verificacion y reintenta. " +
-        "Si sigue fallando, descarga ahi mismo los .appx/.msixbundle a mano e instalalos " +
-        "con 'Instalar desde carpeta'."
+        "Si sigue fallando, reintenta mas tarde."
 }
 
 function Get-ArchivosStore {
@@ -510,57 +503,6 @@ function Start-Instalacion {
     Escribe 'OK' ("LISTO: {0} instalada." -f $sel.App.Paquete)
 }
 
-function Start-InstalacionLocal {
-    param([string]$Carpeta, [string]$Arch = 'Auto', [bool]$TodosLosUsuarios = $true)
-
-    if (-not (Test-Path $Carpeta)) { throw "No existe la carpeta: $Carpeta" }
-    $arqui = Get-Arquitectura $Arch
-
-    $archivos = @()
-    foreach ($f in (Get-ChildItem -Path $Carpeta -File)) {
-        $archivos += [pscustomobject]@{ Nombre = $f.Name; Url = $f.FullName }
-    }
-    if (-not $archivos.Count) { throw "La carpeta esta vacia: $Carpeta" }
-
-    Escribe 'INFO' ("Leyendo paquetes de: {0}" -f $Carpeta)
-    $sel = Select-Paquetes -Archivos $archivos -Arch $arqui
-    $rutasDeps = @((Select-DependenciasApp -Deps $sel.Deps -RutaApp $sel.App.Url -Arch $arqui) | ForEach-Object { $_.Url })
-
-    Escribe 'INFO' "Instalando dependencias..."
-    foreach ($d in $rutasDeps) { Install-Dependencia -Ruta $d -Nombre ([System.IO.Path]::GetFileName($d)) }
-
-    Escribe 'INFO' "Instalando la app..."
-    Install-App -Ruta $sel.App.Url -Nombre $sel.App.Paquete -Dependencias $rutasDeps -TodosLosUsuarios $TodosLosUsuarios
-    Escribe 'OK' ("LISTO: {0} instalada." -f $sel.App.Paquete)
-}
-
-function Search-Store {
-    param([string]$Consulta, [string]$Mercado = 'MX', [string]$Idioma = 'es-MX')
-
-    $q = ($Consulta -replace '\s', ' ').Trim()
-    if (-not $q) { throw "Escribe algo para buscar." }
-
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072 -bor 12288 } catch { }
-
-    $uri = "https://storeedgefd.dsx.mp.microsoft.com/v8.0/search?market=$Mercado&locale=$Idioma&query=$([uri]::EscapeDataString($q))&mediaType=apps"
-    try {
-        $r = Invoke-WebRequest -Uri $uri -UseBasicParsing -TimeoutSec 20 `
-                               -UserAgent 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
-        $d = $r.Content | ConvertFrom-Json
-    } catch {
-        throw "No se pudo buscar en la Store: $($_.Exception.Message)"
-    }
-
-    $out = @()
-    foreach ($c in @($d.Payload.Cards)) {
-        if ($c.TypeTag -ne 'app' -and $c.TypeTag -ne 'game') { continue }
-        if (-not $c.ProductId) { continue }
-        $out += [pscustomobject]@{ nombre = $c.Title; publisher = $c.PublisherName; productId = $c.ProductId }
-    }
-    return @($out)
-}
-
 # --- Sideloading (falta en equipos LTSC, sin Tienda; W10 y W11) ------------------------------
 # LTSC no trae el paquete Microsoft.WindowsStore ni sus servicios de licencia
 # (ClipSVC/LicenseManager). Add-AppxPackage los necesita para REGISTRAR
@@ -599,51 +541,117 @@ function Enable-Sideload {
     }
 }
 
-function Start-InstalacionMultiple {
-    param([object[]]$Apps, [string]$Arch = 'Auto', [string]$Ring = 'Retail', [bool]$TodosLosUsuarios = $true)
+# --- Instalar la propia Tienda (equipos LTSC) ------------------------------------------------
+$script:Servicios = @(
+    @{ Id = 'ClipSVC';        Nombre = 'Licencias (ClipSVC)' },
+    @{ Id = 'LicenseManager'; Nombre = 'Administrador de licencias' },
+    @{ Id = 'InstallService'; Nombre = "Instalaci$([char]0xF3)n de la Tienda" },
+    @{ Id = 'AppXSvc';        Nombre = "Implementaci$([char]0xF3)n AppX" },
+    @{ Id = 'wuauserv';       Nombre = 'Windows Update' },
+    @{ Id = 'BITS';           Nombre = 'Transferencia (BITS)' }
+)
+$script:Componentes = @(
+    @{ Id = '9WZDNCRFJBMP'; Paquete = 'Microsoft.WindowsStore';      Nombre = 'Microsoft Store' },
+    @{ Id = '9NBLGGH4LS1F'; Paquete = 'Microsoft.StorePurchaseApp';  Nombre = 'Compras de la Tienda' }
+)
 
-    if (-not $Apps -or -not $Apps.Count) { throw "La lista de apps esta vacia." }
-    $exitosas = 0
-    $fallidas = @()
-    $i = 0
-    foreach ($a in $Apps) {
-        $i++
-        Escribe 'INFO' ("===== ({0}/{1}) {2} =====" -f $i, $Apps.Count, $a.nombre)
-        try {
-            Start-Instalacion -Url $a.productId -Arch $Arch -Ring $Ring -TodosLosUsuarios $TodosLosUsuarios
-            $exitosas++
-        } catch {
-            Escribe 'ERROR' ("{0}: {1}" -f $a.nombre, $_.Exception.Message)
-            $fallidas += $a.nombre
+# Un servicio cuenta como listo si existe y no esta deshabilitado (varios arrancan solo
+# cuando se les pide y se detienen solos).
+function Test-Servicio {
+    param([string]$Id)
+    $k = "HKLM:\SYSTEM\CurrentControlSet\Services\$Id"
+    try { return ((Get-ItemProperty -Path $k -Name 'Start' -ErrorAction Stop).Start -ne 4) } catch { return $false }
+}
+
+function Test-Componente {
+    param([string]$Paquete)
+    try { if (Get-AppxPackage -AllUsers -Name $Paquete -ErrorAction Stop) { return $true } } catch { }
+    try { return [bool](Get-AppxPackage -Name $Paquete -ErrorAction Stop) } catch { return $false }
+}
+
+function Get-EstadoTienda {
+    $s = @($script:Servicios | ForEach-Object { [pscustomobject]@{ nombre = $_.Nombre; ok = [bool](Test-Servicio $_.Id) } })
+    $c = @($script:Componentes | ForEach-Object { [pscustomobject]@{ nombre = $_.Nombre; ok = [bool](Test-Componente $_.Paquete) } })
+    return [pscustomobject]@{ servicios = $s; componentes = $c }
+}
+
+# Si Windows Update estaba deshabilitado, habilitar su servicio volveria a poner las
+# actualizaciones automaticas: se dejan apagadas por directiva (salvo que ya haya una).
+function Disable-ActualizacionAutomatica {
+    $au = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+    try {
+        if (-not (Test-Path $au)) { New-Item -Path $au -Force -ErrorAction Stop | Out-Null }
+        $ya = Get-ItemProperty -Path $au -Name 'NoAutoUpdate' -ErrorAction SilentlyContinue
+        if ($null -eq $ya) {
+            New-ItemProperty -Path $au -Name 'NoAutoUpdate' -PropertyType DWord -Value 1 -Force -ErrorAction Stop | Out-Null
         }
-    }
-    if ($fallidas.Count) {
-        Escribe 'AVISO' ("LISTO con errores: {0} de {1} instaladas. Fallaron: {2}" -f $exitosas, $Apps.Count, ($fallidas -join ', '))
-        if ($exitosas -eq 0) { throw "Ninguna app se pudo instalar." }
-    } else {
-        Escribe 'OK' ("LISTO: {0} de {1} apps instaladas." -f $exitosas, $Apps.Count)
+        Escribe 'INFO' 'Las actualizaciones automaticas quedan desactivadas.'
+        return $true
+    } catch {
+        Escribe 'AVISO' ("No se pudieron desactivar las actualizaciones automaticas: {0}" -f $_.Exception.Message)
+        return $false
     }
 }
 
-# ===================================================================
-#  Acciones
-# ===================================================================
+function Start-Servicios {
+    $faltan = @()
+    foreach ($s in $script:Servicios) {
+        $k = "HKLM:\SYSTEM\CurrentControlSet\Services\$($s.Id)"
+        if (-not (Get-Service -Name $s.Id -ErrorAction SilentlyContinue)) {
+            Escribe 'ERROR' ("{0}: este Windows no trae el servicio." -f $s.Nombre)
+            $faltan += $s.Nombre
+            continue
+        }
+        if (-not (Test-Servicio $s.Id)) {
+            # Sin apagar antes las actualizaciones automaticas no se habilita Windows Update.
+            if ($s.Id -eq 'wuauserv' -and -not (Disable-ActualizacionAutomatica)) { $faltan += $s.Nombre; continue }
+            # Por registro: ClipSVC y AppXSvc rechazan Set-Service aun como administrador.
+            try { Set-ItemProperty -Path $k -Name 'Start' -Value 3 -ErrorAction Stop }
+            catch {
+                Escribe 'ERROR' ("{0}: no se pudo habilitar: {1}" -f $s.Nombre, $_.Exception.Message)
+                $faltan += $s.Nombre
+                continue
+            }
+        }
+        # Tras cambiar el registro el administrador de servicios puede pedir un reinicio.
+        try { Start-Service -Name $s.Id -ErrorAction Stop; Escribe 'OK' $s.Nombre }
+        catch { Escribe 'AVISO' ("{0}: habilitado; arrancara cuando se necesite o al reiniciar." -f $s.Nombre) }
+    }
+    if ($faltan.Count) { throw ("No quedaron listos: {0}" -f ($faltan -join ', ')) }
+    Escribe 'INFO' 'Ahora instala la Microsoft Store (paso 2). Si falla, reinicia el equipo y reintenta.'
+}
+
+function Start-Store {
+    Enable-Sideload
+    $arqui = 'Auto'
+    try {
+        # Primero Compras de la Tienda: si la Store falla, el paso se puede repetir.
+        foreach ($c in @($script:Componentes[1], $script:Componentes[0])) {
+            if (Test-Componente $c.Paquete) { Escribe 'OK' ("{0}: ya estaba instalada." -f $c.Nombre); continue }
+            Escribe 'INFO' ("===== {0} =====" -f $c.Nombre)
+            Start-Instalacion -Url $c.Id -Arch $arqui -Ring 'Retail' -TodosLosUsuarios $true
+        }
+    } catch {
+        # Via oficial de Microsoft en LTSC: la pide Windows por su cuenta y tarda unos minutos.
+        Escribe 'AVISO' ("La descarga directa fallo: {0}" -f $_.Exception.Message)
+        Escribe 'INFO' 'Se intenta con la via de Windows (wsreset -i)...'
+        Start-Process -FilePath "$env:SystemRoot\System32\wsreset.exe" -ArgumentList '-i' -ErrorAction Stop
+        for ($i = 0; $i -lt 60; $i++) {
+            Start-Sleep -Seconds 10
+            if (Test-Componente 'Microsoft.WindowsStore') { break }
+        }
+        if (-not (Test-Componente 'Microsoft.WindowsStore')) { throw 'La Microsoft Store no quedo instalada. Reinicia el equipo y reintenta.' }
+    }
+    Escribe 'OK' 'Microsoft Store instalada.'
+    Escribe 'AVISO' 'Reinicia el equipo para terminar.'
+}
 
 switch ($Accion) {
-    'Buscar' {
-        $res = @(Search-Store -Consulta $Consulta)
-        $texto = ConvertTo-Json -InputObject $res -Depth 5 -Compress
+    'Estado' {
+        $texto = ConvertTo-Json -InputObject (Get-EstadoTienda) -Depth 5 -Compress
         [System.IO.File]::WriteAllText($Salida, $texto, (New-Object System.Text.UTF8Encoding($false)))
     }
-    'Instalar' {
-        if (-not (Test-Path -LiteralPath $AppsArchivo)) { throw "No se encontro la lista de apps a instalar." }
-        $apps = Get-Content -LiteralPath $AppsArchivo -Raw -Encoding UTF8 | ConvertFrom-Json
-        Enable-Sideload
-        Start-InstalacionMultiple -Apps @($apps) -Arch $Arch -Ring $Ring -TodosLosUsuarios ([bool]::Parse($Todos))
-    }
-    'InstalarCarpeta' {
-        Enable-Sideload
-        Start-InstalacionLocal -Carpeta $Carpeta -Arch $Arch -TodosLosUsuarios ([bool]::Parse($Todos))
-    }
+    'Servicios' { Start-Servicios }
+    'Store' { Start-Store }
     default { throw "Accion desconocida: $Accion" }
 }
