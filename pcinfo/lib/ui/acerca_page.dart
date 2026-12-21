@@ -34,6 +34,8 @@ class _AcercaPageState extends State<AcercaPage> {
       });
       if (!mounted) return;
       setState(() => _mensaje = '✓ ${r.version} descargada en:\n${r.ruta}');
+    } on DescargaEnNavegador {
+      if (mounted) setState(() => _mensaje = '');
     } on BackendError catch (e) {
       if (!mounted) return;
       setState(() {

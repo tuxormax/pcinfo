@@ -11,6 +11,12 @@ class VersionDescargada {
   const VersionDescargada(this.version, this.ruta);
 }
 
+/// Falló el certificado y la descarga se pasó al navegador: no es un error que
+/// se enseñe.
+class DescargaEnNavegador implements Exception {
+  const DescargaEnNavegador();
+}
+
 /// Busca en las releases del repo público de PCInfo en GitHub la última que
 /// trae un instalador para este sistema y lo baja a la carpeta de descargas.
 class ActualizacionService {
@@ -44,7 +50,7 @@ class ActualizacionService {
     } on TlsException {
       // Windows sin el certificado raíz de GitHub: Dart no lo baja solo, el
       // navegador sí. La verificación no se desactiva.
-      await _abrePaginaDescargas();
+      if (await _abrePaginaDescargas()) throw const DescargaEnNavegador();
       rethrow;
     } on SocketException catch (e) {
       throw BackendError('No se pudo conectar con GitHub. Revisa la conexión.',
@@ -55,7 +61,7 @@ class ActualizacionService {
   }
 
   /// Abre la última release en el navegador para bajarla a mano.
-  Future<void> _abrePaginaDescargas() async {
+  Future<bool> _abrePaginaDescargas() async {
     final programa = switch (_plataforma()) {
       'Windows' => 'explorer.exe',
       'Linux' => 'xdg-open',
@@ -64,8 +70,10 @@ class ActualizacionService {
     try {
       await Process.start(programa, ['https://github.com/$repo/releases/latest'],
           mode: ProcessStartMode.detached);
+      return true;
     } on ProcessException {
       // Sin navegador que abrir: queda el error del certificado en pantalla.
+      return false;
     }
   }
 
