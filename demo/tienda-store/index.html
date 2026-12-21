@@ -38,6 +38,7 @@
   .acerca h1{font-size:24px;color:var(--acento)}
   .acerca p{margin-top:8px;color:var(--mid)}
   .acerca img{display:block;margin:14px auto 0;max-width:180px}
+  .acerca button{display:block;margin:20px auto 0}
 </style>
 </head>
 <body>
@@ -108,6 +109,8 @@
     <p>Información, diagnóstico e inventario del equipo.</p>
     <p>Creado por tuxor</p>
     <img src="../../pcinfo/assets/logo_seis_pie.png" alt="SEIS">
+    <button id="upd">⬇ Descargar última versión</button>
+    <p id="updMsg"></p>
   </section>
 </main>
 <script>
@@ -130,6 +133,13 @@
   function ver(n){ [1,2].forEach(i => { document.getElementById('m'+i).hidden = i!==n; document.getElementById('t'+i).classList.toggle('on', i===n); }); }
   document.getElementById('t1').onclick = () => ver(1);
   document.getElementById('t2').onclick = () => ver(2);
+  // Simulado: la maqueta no usa la red.
+  function descarga(){
+    $('upd').disabled = true; $('updMsg').textContent = 'Buscando la última versión en GitHub…';
+    setTimeout(() => { $('updMsg').textContent = 'Versión 1.9 Rev 63 disponible. Descargando…'; }, 900);
+    setTimeout(() => { $('updMsg').textContent = '✓ Descargada en la carpeta Descargas.'; $('upd').disabled = false; }, 2400);
+  }
+  $('upd').onclick = descarga;
   if (location.hash === '#acerca') ver(2);
 </script>
 </body>
