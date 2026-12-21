@@ -41,11 +41,31 @@ class ActualizacionService {
       throw BackendError(
         'No hay ninguna versión publicada con instalador para ${_plataforma()}.',
       );
+    } on TlsException {
+      // Windows sin el certificado raíz de GitHub: Dart no lo baja solo, el
+      // navegador sí. La verificación no se desactiva.
+      await _abrePaginaDescargas();
+      rethrow;
     } on SocketException catch (e) {
       throw BackendError('No se pudo conectar con GitHub. Revisa la conexión.',
           detalle: e.message);
     } finally {
       cliente.close(force: true);
+    }
+  }
+
+  /// Abre la última release en el navegador para bajarla a mano.
+  Future<void> _abrePaginaDescargas() async {
+    final programa = switch (_plataforma()) {
+      'Windows' => 'explorer.exe',
+      'Linux' => 'xdg-open',
+      _ => 'open',
+    };
+    try {
+      await Process.start(programa, ['https://github.com/$repo/releases/latest'],
+          mode: ProcessStartMode.detached);
+    } on ProcessException {
+      // Sin navegador que abrir: queda el error del certificado en pantalla.
     }
   }
 
