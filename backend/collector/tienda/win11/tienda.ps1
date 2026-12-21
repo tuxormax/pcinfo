@@ -446,7 +446,7 @@ function Install-DesdeTienda {
     if (-not $wg) {
         if (Test-TieneStore) {
             try { Start-Process "ms-windows-store://pdp/?productid=$ProductId" } catch { }
-            throw "Microsoft rechazo la descarga directa y este equipo no tiene winget. Se abrio la Tienda en la ficha de $Nombre: pulsa Instalar alli."
+            throw "Microsoft rechazo la descarga directa y este equipo no tiene winget. Se abrio la Tienda en la ficha de ${Nombre}: pulsa Instalar alli."
         }
         throw "Microsoft rechazo la descarga directa y este equipo no tiene Tienda ni winget (LTSC): no hay otra via para instalar $Nombre."
     }

@@ -2,7 +2,7 @@
 // Versionado: vX.Y (Y = módulos) Rev N (despliegues, +1, nunca se reinicia).
 const String appName = 'PCInfo';
 const String appVersion = '1.9';
-const int appRevision = 64;
+const int appRevision = 65;
 // Se cambia junto con la Rev; se muestra en «Acerca de».
 const String appFechaRevision = '21 de diciembre de 2026';
 
