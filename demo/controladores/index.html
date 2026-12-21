@@ -83,7 +83,7 @@
   };
   $('dc').onclick = () => $('d').close();
   $('dok').onclick = () => { const r = $('dr').textContent.replace(/^\S+\s/, ''); $('d').close(); alTerminar(r); };
-  $('b1').onclick = () => elige('¿Dónde se guarda la copia de seguridad?', 'Guardar aquí', r => m('✓ Copia guardada en «' + r + '»: 23 controladores y 5 redes WiFi.', true));
+  $('b1').onclick = () => elige('¿Dónde se guarda la copia de seguridad?', 'Guardar aquí', r => m('✓ Copia guardada en «' + r + '»: 23 controladores y 5 redes WiFi.'), true);
   $('b2').onclick = () => elige('¿Dónde está la copia de seguridad de los controladores?', 'Restaurar desde aquí', r => m('✓ Copia restaurada desde «' + r + '»: 23 controladores y 5 redes WiFi.'));
   if (location.hash === '#guardar') $('b1').click();
   if (location.hash === '#nueva') { $('b1').click(); const x = document.createElement('div'); x.textContent = '📁 Respaldo PCInfo'; $('dl').prepend(x); x.className = 'sel'; $('dr').textContent = x.textContent; $('dok').disabled = false; }
