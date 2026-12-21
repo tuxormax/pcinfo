@@ -59,13 +59,14 @@
   <div class="lista" id="dl">
     <div>📁 Escritorio</div><div>📁 Documentos</div><div>📁 Descargas</div><div>💾 USB (E:)</div><div>💾 Disco local (C:)</div>
   </div>
-  <div class="df"><button class="sec" id="dc">Cancelar</button><button id="dok" disabled>Seleccionar carpeta</button></div>
+  <div class="df"><button class="sec" id="dn" style="margin-right:auto">📁＋ Nueva carpeta</button><button class="sec" id="dc">Cancelar</button><button id="dok" disabled>Seleccionar carpeta</button></div>
 </dialog>
 <script>
   const $ = id => document.getElementById(id);
   const m = t => $('msg').textContent = t;
   let alTerminar = null;
-  function elige(titulo, boton, fin){
+  function elige(titulo, boton, fin, nueva){
+    $('dn').style.display = nueva ? '' : 'none';
     $('dt').textContent = titulo; $('dok').textContent = boton; $('dok').disabled = true; $('dr').textContent = '📁 Este equipo';
     document.querySelectorAll('#dl div').forEach(x => x.className = '');
     alTerminar = fin; $('d').showModal();
@@ -74,11 +75,18 @@
     document.querySelectorAll('#dl div').forEach(y => y.className = ''); x.className = 'sel';
     $('dr').textContent = x.textContent; $('dok').disabled = false;
   });
+  $('dn').onclick = () => {
+    const n = prompt('Nombre de la carpeta nueva:', 'Respaldo PCInfo'); if (!n) return;
+    const x = document.createElement('div'); x.textContent = '📁 ' + n; $('dl').prepend(x);
+    x.onclick = () => { document.querySelectorAll('#dl div').forEach(y => y.className = ''); x.className = 'sel'; $('dr').textContent = x.textContent; $('dok').disabled = false; };
+    x.click();
+  };
   $('dc').onclick = () => $('d').close();
   $('dok').onclick = () => { const r = $('dr').textContent.replace(/^\S+\s/, ''); $('d').close(); alTerminar(r); };
-  $('b1').onclick = () => elige('¿Dónde se guarda la copia de seguridad?', 'Guardar aquí', r => m('✓ Copia guardada en «' + r + '»: 23 controladores y 5 redes WiFi.'));
+  $('b1').onclick = () => elige('¿Dónde se guarda la copia de seguridad?', 'Guardar aquí', r => m('✓ Copia guardada en «' + r + '»: 23 controladores y 5 redes WiFi.', true));
   $('b2').onclick = () => elige('¿Dónde está la copia de seguridad de los controladores?', 'Restaurar desde aquí', r => m('✓ Copia restaurada desde «' + r + '»: 23 controladores y 5 redes WiFi.'));
   if (location.hash === '#guardar') $('b1').click();
+  if (location.hash === '#nueva') { $('b1').click(); const x = document.createElement('div'); x.textContent = '📁 Respaldo PCInfo'; $('dl').prepend(x); x.className = 'sel'; $('dr').textContent = x.textContent; $('dok').disabled = false; }
   if (location.hash === '#restaurar') $('b2').click();
 </script>
 </body></html>
